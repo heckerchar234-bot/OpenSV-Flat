@@ -13,6 +13,7 @@ jobs:
     name: JUCE Android ${{ matrix.rid }}
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - rid: android-arm64
@@ -71,6 +72,10 @@ jobs:
       - name: Configure JUCE-only CMake
         shell: bash
         run: |
+          # Pass codec-disable flags as compiler defines — JUCE reads them at compile time,
+          # not as CMake options. Disabling Opus/FLAC/OGG avoids arm/mathops_arm.h missing
+          # on cross-compile targets (x64, x86).
+          CODEC_FLAGS="-DJUCE_USE_OGGVORBIS=0 -DJUCE_USE_OPUS=0 -DJUCE_USE_FLAC=0 -DJUCE_USE_MP3AUDIOFORMAT=0"
           cmake \
             -S vendor/opensv-plus \
             -B build/juce-${{ matrix.rid }} \
@@ -83,10 +88,8 @@ jobs:
             -DANDROID_STL=c++_shared \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DJUCE_USE_OGGVORBIS=0 \
-            -DJUCE_USE_OPUS=0 \
-            -DJUCE_USE_FLAC=0 \
-            -DJUCE_USE_MP3AUDIOFORMAT=0
+            -DCMAKE_C_FLAGS="$CODEC_FLAGS" \
+            -DCMAKE_CXX_FLAGS="$CODEC_FLAGS"
 
       - name: Build JUCE static libs
         shell: bash
@@ -100,13 +103,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p juce-prebuilt/${{ matrix.rid }}
-          # copy static libs
-          find build/juce-${{ matrix.rid }} -name "*.a" | while read f; do
-            cp "$f" juce-prebuilt/${{ matrix.rid }}/
-          done
-          # copy headers
-          cp -r vendor/opensv-plus/third_party/JUCE/modules juce-prebuilt/include
-          echo "Files:"
+          find build/juce-${{ matrix.rid }} -name "*.a" -exec cp {} juce-prebuilt/${{ matrix.rid }}/ \;
+          echo "Collected libs:"
           find juce-prebuilt/${{ matrix.rid }} -type f
 
       - name: Show ccache stats
