@@ -82,7 +82,11 @@ jobs:
             -DANDROID_PLATFORM=android-24 \
             -DANDROID_STL=c++_shared \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DJUCE_USE_OGGVORBIS=0 \
+            -DJUCE_USE_OPUS=0 \
+            -DJUCE_USE_FLAC=0 \
+            -DJUCE_USE_MP3AUDIOFORMAT=0
 
       - name: Build JUCE static libs
         shell: bash
