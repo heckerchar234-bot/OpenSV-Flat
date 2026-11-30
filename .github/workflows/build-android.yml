@@ -142,20 +142,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Find the most recent successful run of build-juce-android.yml on this branch
+          # Find the most recent successful run of juce.yml on any branch
+          # (|| true prevents failure if no runs exist yet)
           RUN_ID=$(gh run list \
-            --workflow=build-juce-android.yml \
-            --branch="${{ github.ref_name }}" \
+            --workflow=juce.yml \
             --status=success \
             --limit=1 \
             --json=databaseId \
-            --jq='.[0].databaseId // empty')
+            --jq='.[0].databaseId // empty' 2>/dev/null || true)
           if [ -n "$RUN_ID" ]; then
             echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
             echo "✅ Found JUCE prebuilt run: $RUN_ID"
           else
             echo "run_id=" >> "$GITHUB_OUTPUT"
-            echo "⚠️ No successful JUCE prebuilt run found on branch ${{ github.ref_name }}"
+            echo "⚠️ No prebuilt JUCE run found — will compile from source"
           fi
 
       - name: Download prebuilt JUCE (${{ inputs.rid }})
