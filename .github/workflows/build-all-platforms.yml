@@ -39,6 +39,7 @@ on:
 
 permissions:
   contents: read
+  actions: read    # needed to download JUCE prebuilt artifacts cross-workflow
 
 env:
   AVALONIA_TELEMETRY_OPTOUT: "1"
