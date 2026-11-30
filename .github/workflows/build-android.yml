@@ -48,6 +48,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # needed to download artifacts from other workflow runs
 
 env:
   AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -135,12 +136,37 @@ jobs:
         run: |
           echo "OPENSV_SOURCE_DIR=$GITHUB_WORKSPACE/vendor/opensv-plus" >> "$GITHUB_ENV"
 
+      - name: Find latest JUCE prebuilt run
+        id: find-juce-run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Find the most recent successful run of build-juce-android.yml on this branch
+          RUN_ID=$(gh run list \
+            --workflow=build-juce-android.yml \
+            --branch="${{ github.ref_name }}" \
+            --status=success \
+            --limit=1 \
+            --json=databaseId \
+            --jq='.[0].databaseId // empty')
+          if [ -n "$RUN_ID" ]; then
+            echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "✅ Found JUCE prebuilt run: $RUN_ID"
+          else
+            echo "run_id=" >> "$GITHUB_OUTPUT"
+            echo "⚠️ No successful JUCE prebuilt run found on branch ${{ github.ref_name }}"
+          fi
+
       - name: Download prebuilt JUCE (${{ inputs.rid }})
+        if: steps.find-juce-run.outputs.run_id != ''
         uses: actions/download-artifact@v4
         with:
           name: juce-prebuilt-${{ inputs.rid }}
+          run-id: ${{ steps.find-juce-run.outputs.run_id }}
+          github-token: ${{ github.token }}
           path: juce-prebuilt/
-        continue-on-error: true  # falls back to full compile if not available
+        continue-on-error: true  # falls back to full compile if artifact expired
 
       - name: Set JUCE_PREBUILT_DIR if available
         shell: bash
