@@ -90,7 +90,7 @@ jobs:
           cmake --build build/juce-${{ matrix.rid }} \
             --config Release \
             --parallel 2 \
-            --target juce_core juce_audio_basics juce_audio_formats juce_dsp
+            --target opensv_synthesis
 
       - name: Collect JUCE artifacts
         shell: bash
