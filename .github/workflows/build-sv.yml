@@ -157,6 +157,7 @@ jobs:
       - make-debug-keystore
     permissions:
       contents: read
+      actions: read    # needed to find + download JUCE prebuilt artifact cross-workflow
     uses: ./.github/workflows/build-android.yml
     with:
       version:      ${{ needs.prepare.outputs.version }}
