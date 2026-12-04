@@ -1,7 +1,6 @@
 """使用 MSBuild 继承的目标和配置构建原生库。"""
 import argparse
 from contextlib import contextmanager
-import multiprocessing
 import json
 import os
 from pathlib import Path
@@ -192,15 +191,6 @@ def build_opensv(settings, request):
     if not cmake:
         raise RuntimeError('cmake not found on PATH')
 
-    # Check for prebuilt JUCE (skips the 90-min JUCE compile on CI)
-    juce_prebuilt_env = os.environ.get('JUCE_PREBUILT_DIR', '')
-    juce_prebuilt = Path(juce_prebuilt_env).resolve() / rid if juce_prebuilt_env else None
-    if juce_prebuilt and not juce_prebuilt.is_dir():
-        raise FileNotFoundError(
-            f'JUCE_PREBUILT_DIR set but {juce_prebuilt} not found. '
-            'Run the build-juce-android workflow first.'
-        )
-
     configure_cmd = [
         cmake,
         '-S', str(wrapper_cmake.parent),
@@ -210,8 +200,6 @@ def build_opensv(settings, request):
         '-DOPENSV_BUILD_CLI=OFF',
         '-DCMAKE_BUILD_TYPE=Release',
     ]
-    if juce_prebuilt:
-        configure_cmd.append(f'-DJUCE_PREBUILT_DIR={juce_prebuilt}')
 
     if rid.startswith('android-'):
         ndk = Path(settings.get('AndroidNdkDirectory', '')).resolve()
@@ -237,11 +225,16 @@ def build_opensv(settings, request):
         arch = arch_map.get(rid, 'x64')
         configure_cmd += ['-A', arch]
 
-    # Limit parallel jobs: JUCE eats ~400MB RAM/job; cap on CI (2-core, 7GB runners)
-    cpu_count = multiprocessing.cpu_count()
-    parallel_jobs = min(cpu_count, 2) if os.environ.get('CI') else cpu_count
+    # Forward compiler flag overrides from the environment (e.g. codec disable flags
+    # set by CI to match the juce.yml pre-build so ccache hits carry across workflows).
+    extra_c_flags = os.environ.get('CMAKE_C_FLAGS', '')
+    extra_cxx_flags = os.environ.get('CMAKE_CXX_FLAGS', '')
+    if extra_c_flags:
+        configure_cmd.append(f'-DCMAKE_C_FLAGS={extra_c_flags}')
+    if extra_cxx_flags:
+        configure_cmd.append(f'-DCMAKE_CXX_FLAGS={extra_cxx_flags}')
 
-    # Use ccache if available — dramatically speeds up repeat builds
+    # Also forward ccache launcher if present (set by CI).
     ccache = shutil.which('ccache')
     if ccache:
         configure_cmd += [
@@ -251,10 +244,7 @@ def build_opensv(settings, request):
 
     env = dict(os.environ)
     subprocess.run(configure_cmd, cwd=build_dir, env=env, check=True)
-    subprocess.run(
-        [cmake, '--build', str(build_dir), '--config', 'Release', '--parallel', str(parallel_jobs)],
-        env=env, check=True
-    )
+    subprocess.run([cmake, '--build', str(build_dir), '--config', 'Release', '--parallel'], env=env, check=True)
 
     # Locate the built library — CMake puts it in different places per platform.
     candidates = list(build_dir.rglob(filename))
