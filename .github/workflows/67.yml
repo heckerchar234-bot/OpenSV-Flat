@@ -1,4 +1,4 @@
-name: Build Synthetizer V (OpenSV)
+name: Build Synthetizer V 
 
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch'
