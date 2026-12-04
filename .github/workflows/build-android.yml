@@ -126,6 +126,7 @@ jobs:
           path: ~/.ccache
           key: ccache-opensv-${{ inputs.rid }}-${{ hashFiles('vendor/opensv-plus/src/**', 'vendor/opensv-plus/include/**') }}
           restore-keys: |
+            ccache-juce-${{ inputs.rid }}-
             ccache-opensv-${{ inputs.rid }}-
             ccache-opensv-
       # ────────────────────────────────────────────────────────────────────────
@@ -142,20 +143,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Find the most recent successful run of juce.yml on any branch
-          # (|| true prevents failure if no runs exist yet)
+          # Find the most recent successful run of build-juce-android.yml on this branch
           RUN_ID=$(gh run list \
             --workflow=juce.yml \
             --status=success \
             --limit=1 \
             --json=databaseId \
-            --jq='.[0].databaseId // empty' 2>/dev/null || true)
+            --jq='.[0].databaseId // empty')
           if [ -n "$RUN_ID" ]; then
             echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
             echo "✅ Found JUCE prebuilt run: $RUN_ID"
           else
             echo "run_id=" >> "$GITHUB_OUTPUT"
-            echo "⚠️ No prebuilt JUCE run found — will compile from source"
+            echo "⚠️ No successful JUCE prebuilt run found on branch ${{ github.ref_name }}"
           fi
 
       - name: Download prebuilt JUCE (${{ inputs.rid }})
@@ -198,6 +198,11 @@ jobs:
           SupportedOSPlatformVersion=24
           NativeFileName=libopensv_native.so
           EOF
+          # Disable audio codecs that fail on cross-compile (Opus arm/mathops_arm.h).
+          # These flags MUST match juce.yml exactly so ccache hits carry across workflows.
+          CODEC_FLAGS="-DJUCE_USE_OGGVORBIS=0 -DJUCE_USE_OPUS=0 -DJUCE_USE_FLAC=0 -DJUCE_USE_MP3AUDIOFORMAT=0"
+          export CMAKE_C_FLAGS="$CODEC_FLAGS"
+          export CMAKE_CXX_FLAGS="$CODEC_FLAGS"
           python3 native/build.py "$SETTINGS_FILE"
 
       - name: Show ccache stats
