@@ -35,7 +35,7 @@ namespace OpenUtau.Core {
                 .Concat(SynthV.SynthVSingerLoader.FindAllSingers())
                 .ToList();
             // Singers with the same id are equal (see USinger.Equals), so this keeps the first.
-            var singers = found.Distinct().ToList();
+            var singers = found.Distinct();
             Singers = singers
                 .ToLookup(s => s.Id)
                 .ToDictionary(g => g.Key, g => g.First());
